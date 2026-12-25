@@ -917,7 +917,7 @@
           </div>
           <div>
             <h1 class="brand-title">Button Sheet Maker</h1>
-            <p id="spec-subtitle" class="brand-subtitle">A4 Portrait · 25 mm face / 35 mm cut · 35 slots</p>
+            <p id="spec-subtitle" class="brand-subtitle">A4 Portrait · 25 mm face / 35 mm cut · 30 slots</p>
           </div>
         </div>
 
@@ -974,8 +974,8 @@
 
   <!-- Hint Bar (Hidden on Print) -->
   <div class="hint-bar no-print">
-    <span>Tap any circle to add or adjust a photo. Dashed inner rings are hidden automatically when printing. <b>v3</b></span>
-    <span id="filled-counter" class="filled-counter">0 / 35 filled</span>
+    <span>Tap any circle to add or adjust a photo. Dashed inner rings are hidden automatically when printing. <b>v4</b></span>
+    <span id="filled-counter" class="filled-counter">0 / 30 filled</span>
   </div>
 
   <!-- Interactive A4 Sheet -->
@@ -1119,9 +1119,9 @@
      * Exact A4 (210mm x 297mm) button-maker sheet generator with zero external dependencies.
      */
     const SPECS = {
-      '25': { label: '25 mm (1")', faceMm: 25, cutMm: 35, cols: 5, rows: 7, gapMm: 3 },
-      '32': { label: '32 mm (1.25")', faceMm: 32, cutMm: 44, cols: 4, rows: 5, gapMm: 4 },
-      '58': { label: '58 mm (2.25")', faceMm: 58, cutMm: 70, cols: 2, rows: 3, gapMm: 8 }
+      '25': { label: '25 mm (1")', faceMm: 25, cutMm: 35, cols: 5, rows: 6, gapXMm: 5, gapYMm: 10 },
+      '32': { label: '32 mm (1.25")', faceMm: 32, cutMm: 44, cols: 4, rows: 5, gapXMm: 6, gapYMm: 10 },
+      '58': { label: '58 mm (2.25")', faceMm: 58, cutMm: 70, cols: 2, rows: 3, gapXMm: 20, gapYMm: 20 }
     };
 
     const state = {
@@ -1129,9 +1129,9 @@
       showCutLines: true,
       showTestRuler: true,
       sheets: {
-        '25': Array(35).fill(null),
-        '32': Array(20).fill(null),
-        '58': Array(6).fill(null)
+        '25': Array(SPECS['25'].cols * SPECS['25'].rows).fill(null),
+        '32': Array(SPECS['32'].cols * SPECS['32'].rows).fill(null),
+        '58': Array(SPECS['58'].cols * SPECS['58'].rows).fill(null)
       },
       editingIndex: null,
       pendingFileSlotIndex: null
@@ -1220,7 +1220,7 @@
 
       gridMatrix.style.gridTemplateColumns = `repeat(${spec.cols}, ${spec.cutMm}mm)`;
       gridMatrix.style.gridTemplateRows = `repeat(${spec.rows}, ${spec.cutMm}mm)`;
-      gridMatrix.style.gap = `${spec.gapMm}mm`;
+      gridMatrix.style.gap = `${spec.gapYMm}mm ${spec.gapXMm}mm`;
       gridMatrix.innerHTML = '';
 
       slots.forEach((slot, idx) => {
@@ -1619,8 +1619,8 @@
         const spec = SPECS[state.activeSize];
         const slots = state.sheets[state.activeSize];
 
-        const gridWmm = spec.cols * spec.cutMm + (spec.cols - 1) * spec.gapMm;
-        const gridHmm = spec.rows * spec.cutMm + (spec.rows - 1) * spec.gapMm;
+        const gridWmm = spec.cols * spec.cutMm + (spec.cols - 1) * spec.gapXMm;
+        const gridHmm = spec.rows * spec.cutMm + (spec.rows - 1) * spec.gapYMm;
 
         const startXmm = (210 - gridWmm) / 2;
         const startYmm = (297 - 10 - gridHmm) / 2;
@@ -1632,8 +1632,8 @@
           const col = idx % spec.cols;
           const row = Math.floor(idx / spec.cols);
 
-          const cxMm = startXmm + col * (spec.cutMm + spec.gapMm) + spec.cutMm / 2;
-          const cyMm = startYmm + row * (spec.cutMm + spec.gapMm) + spec.cutMm / 2;
+          const cxMm = startXmm + col * (spec.cutMm + spec.gapXMm) + spec.cutMm / 2;
+          const cyMm = startYmm + row * (spec.cutMm + spec.gapYMm) + spec.cutMm / 2;
           const cx = cxMm * PX_PER_MM;
           const cy = cyMm * PX_PER_MM;
 
