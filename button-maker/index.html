@@ -859,8 +859,43 @@
       .safe-zone-ring {
         display: none !important;
       }
+
+      /* Safari's own Print command adds large margins and shrinks the page.
+         Keep it to one page and say that it is not true to size. */
+      .is-apple body,
+      .is-apple #sheet-viewport,
+      .is-apple #sheet-scaler,
+      .is-apple #a4-sheet {
+        height: 276mm !important;
+      }
+
+      html.is-apple {
+        height: 276mm !important;
+      }
+
+      .is-apple #button-grid {
+        justify-content: flex-start;
+        padding: 3mm 0 0;
+      }
+
+      .is-apple #test-ruler {
+        top: 268mm;
+        bottom: auto;
+      }
+
+      .is-apple .ruler-label {
+        font-size: 0;
+      }
+
+      .is-apple .ruler-label::after {
+        content: 'NOT TRUE SIZE: use the Print / PDF button on the page instead';
+        font-size: 7.5pt;
+      }
     }
   </style>
+  <script>
+    if (/Apple/.test(navigator.vendor)) document.documentElement.classList.add('is-apple');
+  </script>
 </head>
 <body>
 
@@ -939,7 +974,7 @@
 
   <!-- Hint Bar (Hidden on Print) -->
   <div class="hint-bar no-print">
-    <span>Tap any circle to add or adjust a photo. Dashed inner rings are hidden automatically when printing.</span>
+    <span>Tap any circle to add or adjust a photo. Dashed inner rings are hidden automatically when printing. <b>v3</b></span>
     <span id="filled-counter" class="filled-counter">0 / 35 filled</span>
   </div>
 
@@ -1057,6 +1092,20 @@
       <div class="confirm-actions">
         <button id="confirm-cancel" type="button" class="btn btn-soft">Cancel</button>
         <button id="confirm-ok" type="button" class="btn btn-danger">Clear Page</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PDF Ready Modal: shown if the share sheet cannot open (Hidden on Print) -->
+  <div id="pdf-modal" class="modal-backdrop no-print hidden">
+    <div class="modal-card compact">
+      <div>
+        <h3 class="modal-title">Your A4 sheet is ready</h3>
+        <p class="confirm-text">Open it, then tap the share icon and choose Print.</p>
+      </div>
+      <div class="confirm-actions">
+        <button id="pdf-cancel" type="button" class="btn btn-soft">Cancel</button>
+        <a id="pdf-open" class="btn btn-primary" target="_blank" style="text-decoration:none">Open PDF</a>
       </div>
     </div>
   </div>
@@ -1485,21 +1534,33 @@
         window.print();
         return;
       }
+      let pdf;
       try {
-        const pdf = buildA4Pdf(renderSheetCanvas());
+        pdf = buildA4Pdf(renderSheetCanvas());
         const file = new File([pdf], `button-sheet-${state.activeSize}mm-A4.pdf`, { type: 'application/pdf' });
         if (navigator.maxTouchPoints > 1 && navigator.canShare && navigator.canShare({ files: [file] })) {
           await navigator.share({ files: [file] });
-        } else {
-          const url = URL.createObjectURL(pdf);
-          if (!window.open(url, '_blank')) window.print();
+          return;
         }
       } catch (err) {
         if (err && err.name === 'AbortError') return; // Share sheet closed by the user
         console.error(err);
-        window.print();
       }
+      if (!pdf) {
+        showToast('Could not make the PDF. Try Download PNG instead.');
+        return;
+      }
+      if (pdfUrl) URL.revokeObjectURL(pdfUrl);
+      pdfUrl = URL.createObjectURL(pdf);
+      pdfOpen.href = pdfUrl;
+      pdfModal.classList.remove('hidden');
     });
+
+    let pdfUrl = null;
+    const pdfModal = document.getElementById('pdf-modal');
+    const pdfOpen = document.getElementById('pdf-open');
+    pdfOpen.addEventListener('click', () => pdfModal.classList.add('hidden'));
+    document.getElementById('pdf-cancel').addEventListener('click', () => pdfModal.classList.add('hidden'));
 
     /**
      * Wraps the sheet canvas in a minimal one-page PDF, exactly 210mm x 297mm.
