@@ -1,0 +1,1599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Button Maker">
+  <title>Button Sheet Maker — True-to-Scale A4 (Offline)</title>
+  <style>
+    /* ==========================================================================
+       1. Design Tokens & Base Reset (100% Offline, Native System Fonts)
+       ========================================================================== */
+    :root {
+      --bg-workspace: #f4f4f2;
+      --surface: #ffffff;
+      --surface-subtle: #f8fafc;
+      --surface-muted: #f1f5f9;
+      --ink: #0f172a;
+      --ink-secondary: #334155;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --danger: #dc2626;
+      --danger-bg: #fef2f2;
+      --danger-bg-hover: #fee2e2;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.06);
+      --shadow-sheet: 0 12px 36px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
+      --shadow-modal: 0 24px 48px rgba(15, 23, 42, 0.22);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg-workspace);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    button, input {
+      font-family: inherit;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ==========================================================================
+       2. Top Toolbar
+       ========================================================================== */
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(255, 255, 255, 0.96);
+      -webkit-backdrop-filter: blur(8px);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      box-shadow: var(--shadow-xs);
+    }
+
+    .toolbar-inner {
+      max-width: 1024px;
+      margin: 0 auto;
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .toolbar-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .toolbar-row.secondary {
+      padding-top: 10px;
+      border-top: 1px solid var(--surface-muted);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--ink);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: var(--shadow-xs);
+    }
+
+    .brand-icon svg {
+      width: 18px;
+      height: 18px;
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.2;
+      color: var(--ink);
+    }
+
+    .brand-subtitle {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* Segmented Size Selector */
+    .segmented {
+      display: inline-flex;
+      padding: 4px;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      gap: 2px;
+    }
+
+    .size-tab {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .size-tab:hover {
+      color: var(--ink);
+    }
+
+    .size-tab.active {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: var(--shadow-xs);
+    }
+
+    .size-tab .inch {
+      font-weight: 400;
+      opacity: 0.72;
+    }
+
+    @media (max-width: 520px) {
+      .size-tab {
+        padding: 7px 10px;
+        font-size: 12px;
+      }
+      .size-tab .inch {
+        display: none;
+      }
+    }
+
+    /* Toggle Switches */
+    .toggles-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .toggle-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      user-select: none;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+    }
+
+    .toggle-input {
+      position: absolute;
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .toggle-track {
+      position: relative;
+      width: 38px;
+      height: 22px;
+      background: #cbd5e1;
+      border-radius: 999px;
+      transition: background-color 0.18s ease;
+      flex-shrink: 0;
+    }
+
+    .toggle-track::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.2);
+      transition: transform 0.18s ease;
+    }
+
+    .toggle-input:checked + .toggle-track {
+      background: var(--ink);
+    }
+
+    .toggle-input:checked + .toggle-track::after {
+      transform: translateX(16px);
+    }
+
+    /* Action Buttons */
+    .actions-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: var(--radius-md);
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+      min-height: 38px;
+    }
+
+    .btn svg {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+    }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--muted);
+      border-color: var(--border);
+    }
+
+    .btn-ghost:hover {
+      color: var(--danger);
+      background: var(--danger-bg);
+      border-color: #fecaca;
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--ink);
+      border-color: var(--border-strong);
+      box-shadow: var(--shadow-xs);
+    }
+
+    .btn-secondary:hover {
+      background: var(--surface-subtle);
+    }
+
+    .btn-primary {
+      background: var(--ink);
+      color: #ffffff;
+      box-shadow: var(--shadow-xs);
+    }
+
+    .btn-primary:hover {
+      background: #1e293b;
+    }
+
+    .btn-soft {
+      background: var(--surface-muted);
+      color: var(--ink-secondary);
+    }
+
+    .btn-soft:hover {
+      background: var(--border);
+    }
+
+    .btn-danger-soft {
+      background: var(--danger-bg);
+      color: var(--danger);
+    }
+
+    .btn-danger-soft:hover {
+      background: var(--danger-bg-hover);
+    }
+
+    .btn-danger {
+      background: var(--danger);
+      color: #ffffff;
+    }
+
+    .btn-danger:hover {
+      background: #b91c1c;
+    }
+
+    /* Hint Bar */
+    .hint-bar {
+      max-width: 1024px;
+      margin: 0 auto;
+      padding: 12px 16px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .filled-counter {
+      font-weight: 600;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+    }
+
+    /* ==========================================================================
+       3. Responsive A4 Sheet Preview (Exact Physical Millimeters)
+       ========================================================================== */
+    #sheet-viewport {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      padding: 18px 12px 48px;
+      overflow: hidden;
+    }
+
+    #sheet-scaler {
+      position: relative;
+    }
+
+    #a4-sheet {
+      position: relative;
+      width: 210mm;
+      height: 297mm;
+      background: #ffffff;
+      box-shadow: var(--shadow-sheet);
+      border-radius: 2px;
+      transform-origin: top left;
+      overflow: hidden;
+    }
+
+    #button-grid {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding-bottom: 10mm;
+    }
+
+    .grid-matrix {
+      display: grid;
+      justify-items: center;
+      align-items: center;
+    }
+
+    .button-slot {
+      position: relative;
+      border-radius: 50%;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.12s ease;
+    }
+
+    .button-slot:active {
+      transform: scale(0.97);
+    }
+
+    .button-slot.is-empty {
+      border: 0.45mm dashed var(--border-strong);
+      background-color: var(--surface-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .button-slot.is-empty:hover {
+      border-color: var(--muted);
+      background-color: var(--surface-muted);
+    }
+
+    .empty-plus {
+      width: 30%;
+      height: 30%;
+      color: #94a3b8;
+      pointer-events: none;
+    }
+
+    .slot-clip {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      overflow: hidden;
+      isolation: isolate;
+    }
+
+    .slot-img {
+      position: absolute;
+      max-width: none !important;
+      max-height: none !important;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+
+    .button-slot.is-filled.show-cut-line::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      border: 0.5pt solid #b8c0cc;
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    /* Inner Safe-Zone Ring (Screen Only — Hidden on Print & PNG Export) */
+    .safe-zone-ring {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      border: 0.4mm dashed rgba(15, 23, 42, 0.55);
+      box-shadow: 0 0 0 0.35mm rgba(255, 255, 255, 0.75);
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    /* 50 mm Calibration Test Ruler */
+    #test-ruler {
+      position: absolute;
+      bottom: 6mm;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1mm;
+      pointer-events: none;
+    }
+
+    .ruler-bar {
+      position: relative;
+      width: 50mm;
+      height: 2.8mm;
+      border-left: 0.35mm solid #334155;
+      border-right: 0.35mm solid #334155;
+      border-bottom: 0.35mm solid #334155;
+    }
+
+    .ruler-tick {
+      position: absolute;
+      bottom: 0;
+      width: 0.25mm;
+      height: 1.4mm;
+      background-color: #64748b;
+    }
+
+    .ruler-label {
+      font-size: 7.5pt;
+      line-height: 1;
+      color: #475569;
+      letter-spacing: 0.02em;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    /* ==========================================================================
+       4. Modals (Crop & Position Editor + Clear Confirmation)
+       ========================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(15, 23, 42, 0.58);
+      -webkit-backdrop-filter: blur(4px);
+      backdrop-filter: blur(4px);
+      padding: 14px;
+    }
+
+    .modal-card {
+      background: var(--surface);
+      width: 100%;
+      max-width: 440px;
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-modal);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      max-height: 94vh;
+    }
+
+    .modal-card.compact {
+      max-width: 360px;
+      padding: 20px;
+      gap: 16px;
+    }
+
+    .modal-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--surface-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .modal-subtitle {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .icon-close-btn {
+      border: none;
+      background: transparent;
+      color: #94a3b8;
+      padding: 8px;
+      margin-right: -8px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .icon-close-btn:hover {
+      color: var(--ink);
+      background: var(--surface-muted);
+    }
+
+    .modal-body {
+      padding: 18px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .modal-footer {
+      padding: 14px 18px;
+      border-top: 1px solid var(--surface-muted);
+      background: var(--surface-subtle);
+    }
+
+    .modal-footer .btn-primary {
+      width: 100%;
+      padding: 11px 16px;
+      font-size: 14px;
+    }
+
+    /* Circular Crop Viewport */
+    .viewport-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    #editor-viewport {
+      position: relative;
+      width: min(296px, 74vw);
+      height: min(296px, 74vw);
+      border-radius: 50%;
+      overflow: hidden;
+      touch-action: none;
+      cursor: grab;
+      box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.14), 0 10px 28px rgba(15, 23, 42, 0.12);
+      isolation: isolate;
+    }
+
+    #editor-viewport:active {
+      cursor: grabbing;
+    }
+
+    #editor-guide-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .guide-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface-muted);
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    .guide-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      border: 1px dashed var(--ink-secondary);
+      display: inline-block;
+    }
+
+    /* Editor Controls Panel */
+    .controls-panel {
+      width: 100%;
+      background: var(--surface-subtle);
+      border: 1px solid var(--surface-muted);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .zoom-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .control-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+    }
+
+    .zoom-readout {
+      font-size: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--muted);
+      width: 42px;
+      text-align: right;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      flex: 1;
+      height: 6px;
+      background: var(--border);
+      border-radius: 999px;
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--ink);
+      cursor: pointer;
+      border: 3px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.28);
+    }
+
+    .style-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 2px;
+    }
+
+    .swatch-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .bg-swatch {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 1px solid var(--border-strong);
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .bg-swatch-custom {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 1px solid var(--border-strong);
+      overflow: hidden;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: conic-gradient(#f43f5e, #f59e0b, #10b981, #3b82f6, #8b5cf6, #f43f5e);
+    }
+
+    .bg-swatch-custom input {
+      opacity: 0;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+      border: none;
+    }
+
+    .rotate-btn {
+      padding: 6px 10px;
+      font-size: 12px;
+      min-height: 32px;
+      border-radius: var(--radius-sm);
+    }
+
+    .quick-actions {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .quick-actions .btn {
+      font-size: 12px;
+      padding: 9px 10px;
+    }
+
+    .confirm-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .confirm-text {
+      margin: 6px 0 0;
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--muted);
+    }
+
+    /* Toast Notification */
+    #toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 60;
+      padding: 10px 16px;
+      border-radius: var(--radius-md);
+      background: var(--ink);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      white-space: nowrap;
+    }
+
+    #toast.visible {
+      opacity: 1;
+    }
+
+    /* ==========================================================================
+       5. Print Styles — Exact True-to-Scale A4 Portrait
+       ========================================================================== */
+    @page {
+      size: A4 portrait;
+      margin: 0;
+    }
+
+    @media print {
+      html, body {
+        width: 210mm !important;
+        height: 297mm !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+        overflow: hidden !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+
+      .no-print {
+        display: none !important;
+      }
+
+      #sheet-viewport {
+        padding: 0 !important;
+        margin: 0 !important;
+        display: block !important;
+        width: 210mm !important;
+        height: 297mm !important;
+      }
+
+      #sheet-scaler {
+        width: 210mm !important;
+        height: 297mm !important;
+        margin: 0 !important;
+      }
+
+      #a4-sheet {
+        width: 210mm !important;
+        height: 297mm !important;
+        transform: none !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        margin: 0 !important;
+      }
+
+      .button-slot.is-empty {
+        visibility: hidden !important;
+        border: none !important;
+        background: transparent !important;
+      }
+
+      .safe-zone-ring {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Hidden Native File Picker -->
+  <input id="file-input" type="file" accept="image/*" class="hidden">
+
+  <!-- Top Toolbar (Hidden on Print) -->
+  <header class="toolbar no-print">
+    <div class="toolbar-inner">
+      
+      <!-- Row 1: Brand + Button Size Segmented Control -->
+      <div class="toolbar-row">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">
+            <svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="9"></circle>
+              <circle cx="12" cy="12" r="5" stroke-dasharray="2.5 2.5"></circle>
+            </svg>
+          </div>
+          <div>
+            <h1 class="brand-title">Button Sheet Maker</h1>
+            <p id="spec-subtitle" class="brand-subtitle">A4 Portrait · 25 mm face / 35 mm cut · 35 slots</p>
+          </div>
+        </div>
+
+        <div class="segmented" role="tablist" aria-label="Button Size">
+          <button type="button" data-size="25" class="size-tab active">
+            25 mm <span class="inch">(1")</span>
+          </button>
+          <button type="button" data-size="32" class="size-tab">
+            32 mm <span class="inch">(1.25")</span>
+          </button>
+          <button type="button" data-size="58" class="size-tab">
+            58 mm <span class="inch">(2.25")</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Row 2: Toggles + Actions -->
+      <div class="toolbar-row secondary">
+        <div class="toggles-group">
+          <label class="toggle-label">
+            <input id="toggle-cutlines" type="checkbox" checked class="toggle-input">
+            <span class="toggle-track"></span>
+            <span>Cut lines</span>
+          </label>
+
+          <label class="toggle-label">
+            <input id="toggle-ruler" type="checkbox" checked class="toggle-input">
+            <span class="toggle-track"></span>
+            <span>50 mm test ruler</span>
+          </label>
+        </div>
+
+        <div class="actions-group">
+          <button id="btn-clear" type="button" class="btn btn-ghost">Clear Page</button>
+
+          <button id="btn-download-png" type="button" class="btn btn-secondary">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3"></path>
+            </svg>
+            <span>Download 300 DPI PNG</span>
+          </button>
+
+          <button id="btn-print" type="button" class="btn btn-primary">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6v-8z"></path>
+            </svg>
+            <span>Print / PDF</span>
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- Hint Bar (Hidden on Print) -->
+  <div class="hint-bar no-print">
+    <span>Tap any circle to add or adjust a photo. Dashed inner rings are hidden automatically when printing.</span>
+    <span id="filled-counter" class="filled-counter">0 / 35 filled</span>
+  </div>
+
+  <!-- Interactive A4 Sheet -->
+  <main id="sheet-viewport">
+    <div id="sheet-scaler">
+      <div id="a4-sheet">
+        <div id="button-grid">
+          <div id="grid-matrix" class="grid-matrix"></div>
+        </div>
+
+        <!-- 50 mm Calibration Test Ruler -->
+        <div id="test-ruler">
+          <div class="ruler-bar">
+            <div class="ruler-tick" style="left: 10mm;"></div>
+            <div class="ruler-tick" style="left: 20mm;"></div>
+            <div class="ruler-tick" style="left: 30mm;"></div>
+            <div class="ruler-tick" style="left: 40mm;"></div>
+          </div>
+          <div class="ruler-label">50 mm scale check (measure with ruler to verify 100% print size)</div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Crop & Position Editor Modal (Hidden on Print) -->
+  <div id="editor-modal" class="modal-backdrop no-print hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title">Adjust Button Photo</h2>
+          <p class="modal-subtitle">Drag to move · Pinch or slide to zoom</p>
+        </div>
+        <button id="editor-close-x" type="button" class="icon-close-btn" aria-label="Close">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Circular Viewport -->
+        <div class="viewport-wrap">
+          <div id="editor-viewport">
+            <img id="editor-img" class="slot-img" alt="Button artwork preview">
+            <svg id="editor-guide-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
+              <defs>
+                <mask id="wrap-mask">
+                  <rect width="100" height="100" fill="white"></rect>
+                  <circle id="guide-mask-hole" cx="50" cy="50" r="35.7" fill="black"></circle>
+                </mask>
+              </defs>
+              <rect width="100" height="100" fill="rgba(15, 23, 42, 0.36)" mask="url(#wrap-mask)"></rect>
+              <circle id="guide-inner-ring" cx="50" cy="50" r="35.7" fill="none" stroke="rgba(255,255,255,0.92)" stroke-width="0.7" stroke-dasharray="2.2 1.8"></circle>
+            </svg>
+          </div>
+          <div class="guide-pill">
+            <span class="guide-dot"></span>
+            <span>Visible face — wrap edge outside</span>
+          </div>
+        </div>
+
+        <!-- Zoom, Edge Fill & Rotate -->
+        <div class="controls-panel">
+          <div class="zoom-row">
+            <span class="control-label">Zoom</span>
+            <input id="editor-zoom" type="range" min="0.5" max="4" step="0.01" value="1">
+            <span id="editor-zoom-val" class="zoom-readout">100%</span>
+          </div>
+
+          <div class="style-row">
+            <div class="swatch-group">
+              <span class="control-label" style="margin-right: 2px;">Edge fill</span>
+              <button type="button" data-color="#ffffff" class="bg-swatch" style="background:#ffffff" title="White"></button>
+              <button type="button" data-color="#0f172a" class="bg-swatch" style="background:#0f172a" title="Black"></button>
+              <button type="button" data-color="#fce7f3" class="bg-swatch" style="background:#fce7f3" title="Soft Pink"></button>
+              <button type="button" data-color="#e0f2fe" class="bg-swatch" style="background:#e0f2fe" title="Sky Blue"></button>
+              <button type="button" data-color="#fef3c7" class="bg-swatch" style="background:#fef3c7" title="Warm Cream"></button>
+              <label class="bg-swatch-custom" title="Custom color">
+                <input id="editor-bg-custom" type="color" value="#ffffff">
+              </label>
+            </div>
+
+            <button id="editor-rotate" type="button" class="btn btn-secondary rotate-btn">
+              <svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-2.64-6.36L21 8m0-5v5h-5"></path>
+              </svg>
+              <span>Rotate 90°</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Quick Slot Actions -->
+        <div class="quick-actions">
+          <button id="editor-dup-next" type="button" class="btn btn-soft">Duplicate to Next Slot</button>
+          <button id="editor-fill-empty" type="button" class="btn btn-soft">Fill All Empty</button>
+          <button id="editor-replace" type="button" class="btn btn-secondary">Replace Photo</button>
+          <button id="editor-remove" type="button" class="btn btn-danger-soft">Remove</button>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button id="editor-done" type="button" class="btn btn-primary">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Clear Page Confirmation Modal (Hidden on Print) -->
+  <div id="confirm-modal" class="modal-backdrop no-print hidden">
+    <div class="modal-card compact">
+      <div>
+        <h3 class="modal-title">Clear this page?</h3>
+        <p class="confirm-text">All photos on the current button sheet will be removed. Your other button sizes will not be affected.</p>
+      </div>
+      <div class="confirm-actions">
+        <button id="confirm-cancel" type="button" class="btn btn-soft">Cancel</button>
+        <button id="confirm-ok" type="button" class="btn btn-danger">Clear Page</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="no-print" role="status" aria-live="polite"></div>
+
+  <script>
+    /**
+     * Button Sheet Maker (100% Offline Edition)
+     * Exact A4 (210mm x 297mm) button-maker sheet generator with zero external dependencies.
+     */
+    const SPECS = {
+      '25': { label: '25 mm (1")', faceMm: 25, cutMm: 35, cols: 5, rows: 7, gapMm: 3 },
+      '32': { label: '32 mm (1.25")', faceMm: 32, cutMm: 44, cols: 4, rows: 5, gapMm: 4 },
+      '58': { label: '58 mm (2.25")', faceMm: 58, cutMm: 70, cols: 2, rows: 3, gapMm: 8 }
+    };
+
+    const state = {
+      activeSize: '25',
+      showCutLines: true,
+      showTestRuler: true,
+      sheets: {
+        '25': Array(35).fill(null),
+        '32': Array(20).fill(null),
+        '58': Array(6).fill(null)
+      },
+      editingIndex: null,
+      pendingFileSlotIndex: null
+    };
+
+    // DOM References
+    const fileInput = document.getElementById('file-input');
+    const gridMatrix = document.getElementById('grid-matrix');
+    const sheetScaler = document.getElementById('sheet-scaler');
+    const a4Sheet = document.getElementById('a4-sheet');
+    const testRuler = document.getElementById('test-ruler');
+    const specSubtitle = document.getElementById('spec-subtitle');
+    const filledCounter = document.getElementById('filled-counter');
+    const toggleCutlines = document.getElementById('toggle-cutlines');
+    const toggleRuler = document.getElementById('toggle-ruler');
+    const toastEl = document.getElementById('toast');
+
+    const editorModal = document.getElementById('editor-modal');
+    const editorViewport = document.getElementById('editor-viewport');
+    const editorImg = document.getElementById('editor-img');
+    const editorZoom = document.getElementById('editor-zoom');
+    const editorZoomVal = document.getElementById('editor-zoom-val');
+    const editorBgCustom = document.getElementById('editor-bg-custom');
+    const guideMaskHole = document.getElementById('guide-mask-hole');
+    const guideInnerRing = document.getElementById('guide-inner-ring');
+    const confirmModal = document.getElementById('confirm-modal');
+
+    let toastTimer = null;
+    function showToast(message) {
+      toastEl.textContent = message;
+      toastEl.classList.add('visible');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastEl.classList.remove('visible');
+      }, 2400);
+    }
+
+    /**
+     * Applies normalized image transform to an <img> element inside a circular container.
+     */
+    function applyImageTransform(imgEl, slot) {
+      const minDim = Math.min(slot.natW, slot.natH);
+      const widthPct = (slot.natW / minDim) * 100;
+      const heightPct = (slot.natH / minDim) * 100;
+
+      imgEl.src = slot.src;
+      imgEl.style.width = `${widthPct}%`;
+      imgEl.style.height = `${heightPct}%`;
+      imgEl.style.left = `calc(50% + ${slot.panX * 100}%)`;
+      imgEl.style.top = `calc(50% + ${slot.panY * 100}%)`;
+      imgEl.style.transform = `translate(-50%, -50%) scale(${slot.zoom}) rotate(${slot.rotation}deg)`;
+    }
+
+    /**
+     * Scales the 210mm x 297mm A4 sheet smoothly to fit the current viewport width.
+     */
+    function updateSheetScale() {
+      const viewportWidth = Math.min(window.innerWidth - 24, 900);
+      a4Sheet.style.transform = 'none';
+      const naturalW = a4Sheet.offsetWidth;
+      const naturalH = a4Sheet.offsetHeight;
+      if (!naturalW) return;
+
+      const scale = Math.min(1, viewportWidth / naturalW);
+      a4Sheet.style.transform = `scale(${scale})`;
+      sheetScaler.style.width = `${naturalW * scale}px`;
+      sheetScaler.style.height = `${naturalH * scale}px`;
+    }
+
+    /**
+     * Renders the active button sheet grid.
+     */
+    function renderSheet() {
+      const spec = SPECS[state.activeSize];
+      const slots = state.sheets[state.activeSize];
+
+      document.querySelectorAll('.size-tab').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.size === state.activeSize);
+      });
+
+      specSubtitle.textContent = `A4 Portrait · ${spec.faceMm} mm face / ${spec.cutMm} mm cut · ${slots.length} slots`;
+      const filledCount = slots.filter(Boolean).length;
+      filledCounter.textContent = `${filledCount} / ${slots.length} filled`;
+
+      testRuler.style.display = state.showTestRuler ? 'flex' : 'none';
+
+      gridMatrix.style.gridTemplateColumns = `repeat(${spec.cols}, ${spec.cutMm}mm)`;
+      gridMatrix.style.gridTemplateRows = `repeat(${spec.rows}, ${spec.cutMm}mm)`;
+      gridMatrix.style.gap = `${spec.gapMm}mm`;
+      gridMatrix.innerHTML = '';
+
+      slots.forEach((slot, idx) => {
+        const slotEl = document.createElement('div');
+        slotEl.className = 'button-slot';
+        slotEl.style.width = `${spec.cutMm}mm`;
+        slotEl.style.height = `${spec.cutMm}mm`;
+
+        if (!slot) {
+          slotEl.classList.add('is-empty');
+          slotEl.innerHTML = `
+            <svg class="empty-plus" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m-7-7h14"></path>
+            </svg>
+          `;
+          slotEl.addEventListener('click', () => {
+            state.pendingFileSlotIndex = idx;
+            fileInput.value = '';
+            fileInput.click();
+          });
+        } else {
+          slotEl.classList.add('is-filled');
+          if (state.showCutLines) slotEl.classList.add('show-cut-line');
+
+          const clipEl = document.createElement('div');
+          clipEl.className = 'slot-clip';
+          clipEl.style.backgroundColor = slot.bgColor;
+
+          const imgEl = document.createElement('img');
+          imgEl.className = 'slot-img';
+          imgEl.alt = `Button ${idx + 1}`;
+          applyImageTransform(imgEl, slot);
+
+          clipEl.appendChild(imgEl);
+          slotEl.appendChild(clipEl);
+
+          const safeRing = document.createElement('div');
+          safeRing.className = 'safe-zone-ring';
+          safeRing.style.width = `${spec.faceMm}mm`;
+          safeRing.style.height = `${spec.faceMm}mm`;
+          slotEl.appendChild(safeRing);
+
+          slotEl.addEventListener('click', () => openEditor(idx));
+        }
+
+        gridMatrix.appendChild(slotEl);
+      });
+
+      updateSheetScale();
+    }
+
+    /**
+     * Handles image selection from native photo/file picker.
+     */
+    fileInput.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file || state.pendingFileSlotIndex === null) return;
+
+      const targetIndex = state.pendingFileSlotIndex;
+      const reader = new FileReader();
+
+      reader.onload = (ev) => {
+        const dataUrl = ev.target.result;
+        const img = new Image();
+        img.onload = () => {
+          state.sheets[state.activeSize][targetIndex] = {
+            src: dataUrl,
+            imgObj: img,
+            natW: img.naturalWidth,
+            natH: img.naturalHeight,
+            panX: 0,
+            panY: 0,
+            zoom: 1,
+            rotation: 0,
+            bgColor: '#ffffff'
+          };
+          renderSheet();
+          openEditor(targetIndex);
+        };
+        img.onerror = () => showToast('Could not load that image.');
+        img.src = dataUrl;
+      };
+
+      reader.readAsDataURL(file);
+    });
+
+    /**
+     * Crop & Position Editor Modal Logic
+     */
+    function openEditor(index) {
+      const slot = state.sheets[state.activeSize][index];
+      if (!slot) return;
+
+      state.editingIndex = index;
+      const spec = SPECS[state.activeSize];
+      const innerRadiusPct = (spec.faceMm / spec.cutMm) * 50;
+      guideMaskHole.setAttribute('r', innerRadiusPct.toFixed(2));
+      guideInnerRing.setAttribute('r', innerRadiusPct.toFixed(2));
+
+      syncEditorUI();
+      editorModal.classList.remove('hidden');
+    }
+
+    function closeEditor() {
+      editorModal.classList.add('hidden');
+      state.editingIndex = null;
+      renderSheet();
+    }
+
+    function syncEditorUI() {
+      const slot = state.sheets[state.activeSize][state.editingIndex];
+      if (!slot) return;
+
+      editorViewport.style.backgroundColor = slot.bgColor;
+      editorBgCustom.value = slot.bgColor;
+      editorZoom.value = slot.zoom;
+      editorZoomVal.textContent = `${Math.round(slot.zoom * 100)}%`;
+      applyImageTransform(editorImg, slot);
+    }
+
+    // Pointer Events for single-finger drag and two-finger pinch-to-zoom
+    const activePointers = new Map();
+    let prevPinchDist = null;
+    let prevCenter = null;
+
+    function getPointerStats() {
+      const pts = Array.from(activePointers.values());
+      if (pts.length === 1) {
+        return { cx: pts[0].x, cy: pts[0].y, dist: null };
+      }
+      const dx = pts[1].x - pts[0].x;
+      const dy = pts[1].y - pts[0].y;
+      return {
+        cx: (pts[0].x + pts[1].x) / 2,
+        cy: (pts[0].y + pts[1].y) / 2,
+        dist: Math.hypot(dx, dy)
+      };
+    }
+
+    editorViewport.addEventListener('pointerdown', (e) => {
+      editorViewport.setPointerCapture(e.pointerId);
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const stats = getPointerStats();
+      prevCenter = { x: stats.cx, y: stats.cy };
+      prevPinchDist = stats.dist;
+    });
+
+    editorViewport.addEventListener('pointermove', (e) => {
+      if (!activePointers.has(e.pointerId) || state.editingIndex === null) return;
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      const slot = state.sheets[state.activeSize][state.editingIndex];
+      if (!slot) return;
+
+      const stats = getPointerStats();
+      const viewportDia = editorViewport.clientWidth || 296;
+
+      if (prevCenter) {
+        slot.panX += (stats.cx - prevCenter.x) / viewportDia;
+        slot.panY += (stats.cy - prevCenter.y) / viewportDia;
+      }
+
+      if (stats.dist && prevPinchDist) {
+        const ratio = stats.dist / prevPinchDist;
+        slot.zoom = Math.min(4, Math.max(0.5, slot.zoom * ratio));
+      }
+
+      prevCenter = { x: stats.cx, y: stats.cy };
+      prevPinchDist = stats.dist;
+      syncEditorUI();
+    });
+
+    function handlePointerUp(e) {
+      activePointers.delete(e.pointerId);
+      if (activePointers.size === 0) {
+        prevCenter = null;
+        prevPinchDist = null;
+      } else {
+        const stats = getPointerStats();
+        prevCenter = { x: stats.cx, y: stats.cy };
+        prevPinchDist = stats.dist;
+      }
+    }
+
+    editorViewport.addEventListener('pointerup', handlePointerUp);
+    editorViewport.addEventListener('pointercancel', handlePointerUp);
+
+    // Editor Controls
+    editorZoom.addEventListener('input', (e) => {
+      const slot = state.sheets[state.activeSize][state.editingIndex];
+      if (!slot) return;
+      slot.zoom = parseFloat(e.target.value);
+      syncEditorUI();
+    });
+
+    document.getElementById('editor-rotate').addEventListener('click', () => {
+      const slot = state.sheets[state.activeSize][state.editingIndex];
+      if (!slot) return;
+      slot.rotation = (slot.rotation + 90) % 360;
+      syncEditorUI();
+    });
+
+    document.querySelectorAll('.bg-swatch').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const slot = state.sheets[state.activeSize][state.editingIndex];
+        if (!slot) return;
+        slot.bgColor = btn.dataset.color;
+        syncEditorUI();
+      });
+    });
+
+    editorBgCustom.addEventListener('input', (e) => {
+      const slot = state.sheets[state.activeSize][state.editingIndex];
+      if (!slot) return;
+      slot.bgColor = e.target.value;
+      syncEditorUI();
+    });
+
+    document.getElementById('editor-dup-next').addEventListener('click', () => {
+      const slots = state.sheets[state.activeSize];
+      const current = slots[state.editingIndex];
+      if (!current) return;
+
+      let nextIdx = slots.findIndex((s, i) => i > state.editingIndex && !s);
+      if (nextIdx === -1) nextIdx = slots.findIndex(s => !s);
+      if (nextIdx === -1) nextIdx = (state.editingIndex + 1) % slots.length;
+
+      slots[nextIdx] = { ...current };
+      renderSheet();
+      showToast(`Copied to slot ${nextIdx + 1}`);
+    });
+
+    document.getElementById('editor-fill-empty').addEventListener('click', () => {
+      const slots = state.sheets[state.activeSize];
+      const current = slots[state.editingIndex];
+      if (!current) return;
+
+      let count = 0;
+      for (let i = 0; i < slots.length; i++) {
+        if (!slots[i]) {
+          slots[i] = { ...current };
+          count++;
+        }
+      }
+      renderSheet();
+      showToast(count > 0 ? `Filled ${count} empty slot${count === 1 ? '' : 's'}` : 'All slots are already filled');
+    });
+
+    document.getElementById('editor-replace').addEventListener('click', () => {
+      state.pendingFileSlotIndex = state.editingIndex;
+      fileInput.value = '';
+      fileInput.click();
+    });
+
+    document.getElementById('editor-remove').addEventListener('click', () => {
+      state.sheets[state.activeSize][state.editingIndex] = null;
+      closeEditor();
+      showToast('Photo removed');
+    });
+
+    document.getElementById('editor-done').addEventListener('click', closeEditor);
+    document.getElementById('editor-close-x').addEventListener('click', closeEditor);
+
+    // Toolbar Events
+    document.querySelectorAll('.size-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.activeSize = btn.dataset.size;
+        renderSheet();
+      });
+    });
+
+    toggleCutlines.addEventListener('change', (e) => {
+      state.showCutLines = e.target.checked;
+      renderSheet();
+    });
+
+    toggleRuler.addEventListener('change', (e) => {
+      state.showTestRuler = e.target.checked;
+      renderSheet();
+    });
+
+    // Clear Page Confirmation Modal
+    document.getElementById('btn-clear').addEventListener('click', () => {
+      const hasAny = state.sheets[state.activeSize].some(Boolean);
+      if (!hasAny) {
+        showToast('Page is already empty');
+        return;
+      }
+      confirmModal.classList.remove('hidden');
+    });
+
+    document.getElementById('confirm-cancel').addEventListener('click', () => {
+      confirmModal.classList.add('hidden');
+    });
+
+    document.getElementById('confirm-ok').addEventListener('click', () => {
+      const len = state.sheets[state.activeSize].length;
+      state.sheets[state.activeSize] = Array(len).fill(null);
+      confirmModal.classList.add('hidden');
+      renderSheet();
+      showToast('Page cleared');
+    });
+
+    // Print / PDF
+    document.getElementById('btn-print').addEventListener('click', () => {
+      window.print();
+    });
+
+    /**
+     * 300 DPI PNG Export (2480 x 3508 px, 11.8110236 px/mm)
+     */
+    document.getElementById('btn-download-png').addEventListener('click', () => {
+      try {
+        const PX_PER_MM = 11.8110236;
+        const A4_W_PX = 2480;
+        const A4_H_PX = 3508;
+
+        const canvas = document.createElement('canvas');
+        canvas.width = A4_W_PX;
+        canvas.height = A4_H_PX;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, A4_W_PX, A4_H_PX);
+
+        const spec = SPECS[state.activeSize];
+        const slots = state.sheets[state.activeSize];
+
+        const gridWmm = spec.cols * spec.cutMm + (spec.cols - 1) * spec.gapMm;
+        const gridHmm = spec.rows * spec.cutMm + (spec.rows - 1) * spec.gapMm;
+
+        const startXmm = (210 - gridWmm) / 2;
+        const startYmm = (297 - 10 - gridHmm) / 2;
+        const diaPx = spec.cutMm * PX_PER_MM;
+
+        slots.forEach((slot, idx) => {
+          if (!slot || !slot.imgObj) return;
+
+          const col = idx % spec.cols;
+          const row = Math.floor(idx / spec.cols);
+
+          const cxMm = startXmm + col * (spec.cutMm + spec.gapMm) + spec.cutMm / 2;
+          const cyMm = startYmm + row * (spec.cutMm + spec.gapMm) + spec.cutMm / 2;
+          const cx = cxMm * PX_PER_MM;
+          const cy = cyMm * PX_PER_MM;
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(cx, cy, diaPx / 2, 0, Math.PI * 2);
+          ctx.clip();
+
+          ctx.fillStyle = slot.bgColor || '#ffffff';
+          ctx.fillRect(cx - diaPx / 2, cy - diaPx / 2, diaPx, diaPx);
+
+          const minDim = Math.min(slot.natW, slot.natH);
+          const drawW = (slot.natW / minDim) * diaPx;
+          const drawH = (slot.natH / minDim) * diaPx;
+
+          ctx.translate(cx + slot.panX * diaPx, cy + slot.panY * diaPx);
+          ctx.scale(slot.zoom, slot.zoom);
+          ctx.rotate((slot.rotation * Math.PI) / 180);
+          ctx.drawImage(slot.imgObj, -drawW / 2, -drawH / 2, drawW, drawH);
+          ctx.restore();
+
+          if (state.showCutLines) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(cx, cy, diaPx / 2, 0, Math.PI * 2);
+            ctx.strokeStyle = '#b8c0cc';
+            ctx.lineWidth = 2.08;
+            ctx.stroke();
+            ctx.restore();
+          }
+        });
+
+        if (state.showTestRuler) {
+          const rulerW = 50 * PX_PER_MM;
+          const rulerH = 2.8 * PX_PER_MM;
+          const rulerX = (A4_W_PX - rulerW) / 2;
+          const rulerY = A4_H_PX - 11.5 * PX_PER_MM;
+
+          ctx.save();
+          ctx.strokeStyle = '#334155';
+          ctx.lineWidth = 0.35 * PX_PER_MM;
+          ctx.beginPath();
+          ctx.moveTo(rulerX, rulerY);
+          ctx.lineTo(rulerX, rulerY + rulerH);
+          ctx.lineTo(rulerX + rulerW, rulerY + rulerH);
+          ctx.lineTo(rulerX + rulerW, rulerY);
+          ctx.stroke();
+
+          ctx.strokeStyle = '#64748b';
+          ctx.lineWidth = 0.25 * PX_PER_MM;
+          for (let mm = 10; mm <= 40; mm += 10) {
+            const tx = rulerX + mm * PX_PER_MM;
+            ctx.beginPath();
+            ctx.moveTo(tx, rulerY + rulerH);
+            ctx.lineTo(tx, rulerY + rulerH - 1.4 * PX_PER_MM);
+            ctx.stroke();
+          }
+
+          ctx.fillStyle = '#475569';
+          ctx.font = '500 31px -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'top';
+          ctx.fillText(
+            '50 mm scale check (measure with ruler to verify 100% print size)',
+            A4_W_PX / 2,
+            rulerY + rulerH + 1.2 * PX_PER_MM
+          );
+          ctx.restore();
+        }
+
+        const link = document.createElement('a');
+        link.download = `button-sheet-${state.activeSize}mm-A4-300dpi.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        showToast('Downloaded 300 DPI A4 PNG');
+      } catch (err) {
+        console.error(err);
+        showToast('Export failed. Try Print / PDF instead.');
+      }
+    });
+
+    window.addEventListener('resize', updateSheetScale);
+    renderSheet();
+  </script>
+</body>
+</html>
