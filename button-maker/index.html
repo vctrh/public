@@ -808,9 +808,12 @@
     }
 
     @media print {
+      /* 291mm, not 297mm: WebKit spills a full-height sheet onto a blank second page.
+         Only the empty strip below the ruler is trimmed. */
       html, body {
         width: 210mm !important;
-        height: 297mm !important;
+        min-height: 0 !important;
+        height: 291mm !important;
         margin: 0 !important;
         padding: 0 !important;
         background: #ffffff !important;
@@ -828,7 +831,8 @@
         margin: 0 !important;
         display: block !important;
         width: 210mm !important;
-        height: 297mm !important;
+        height: 291mm !important;
+        overflow: hidden !important;
       }
 
       #sheet-scaler {
@@ -1471,16 +1475,74 @@
       showToast('Page cleared');
     });
 
-    // Print / PDF
-    document.getElementById('btn-print').addEventListener('click', () => {
-      window.print();
+    /**
+     * Print / PDF
+     * Safari adds its own margins to web pages, which shrinks the sheet. On Apple browsers
+     * we therefore hand over a real single-page A4 PDF; elsewhere the normal dialog is exact.
+     */
+    document.getElementById('btn-print').addEventListener('click', async () => {
+      if (!/Apple/.test(navigator.vendor)) {
+        window.print();
+        return;
+      }
+      try {
+        const pdf = buildA4Pdf(renderSheetCanvas());
+        const file = new File([pdf], `button-sheet-${state.activeSize}mm-A4.pdf`, { type: 'application/pdf' });
+        if (navigator.maxTouchPoints > 1 && navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file] });
+        } else {
+          const url = URL.createObjectURL(pdf);
+          if (!window.open(url, '_blank')) window.print();
+        }
+      } catch (err) {
+        if (err && err.name === 'AbortError') return; // Share sheet closed by the user
+        console.error(err);
+        window.print();
+      }
     });
 
     /**
-     * 300 DPI PNG Export (2480 x 3508 px, 11.8110236 px/mm)
+     * Wraps the sheet canvas in a minimal one-page PDF, exactly 210mm x 297mm.
      */
-    document.getElementById('btn-download-png').addEventListener('click', () => {
-      try {
+    function buildA4Pdf(canvas) {
+      const jpeg = Uint8Array.from(atob(canvas.toDataURL('image/jpeg', 0.95).split(',')[1]), c => c.charCodeAt(0));
+      const W = (210 / 25.4 * 72).toFixed(3);
+      const H = (297 / 25.4 * 72).toFixed(3);
+      const content = `q ${W} 0 0 ${H} 0 0 cm /Im0 Do Q`;
+      const enc = new TextEncoder();
+      const parts = [];
+      const offsets = [];
+      let length = 0;
+      const add = (chunk) => {
+        const bytes = typeof chunk === 'string' ? enc.encode(chunk) : chunk;
+        parts.push(bytes);
+        length += bytes.length;
+      };
+      const obj = (...chunks) => {
+        offsets.push(length);
+        add(`${offsets.length} 0 obj\n`);
+        chunks.forEach(add);
+        add('\nendobj\n');
+      };
+
+      add('%PDF-1.4\n');
+      obj('<< /Type /Catalog /Pages 2 0 R /ViewerPreferences << /PrintScaling /None >> >>');
+      obj('<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+      obj(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`);
+      obj(`<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`, jpeg, '\nendstream');
+      obj(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
+
+      const xref = length;
+      add(`xref\n0 ${offsets.length + 1}\n0000000000 65535 f \n`);
+      offsets.forEach(o => add(`${String(o).padStart(10, '0')} 00000 n \n`));
+      add(`trailer\n<< /Size ${offsets.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+      return new Blob(parts, { type: 'application/pdf' });
+    }
+
+    /**
+     * Draws the active sheet at 300 DPI (2480 x 3508 px, 11.8110236 px/mm)
+     */
+    function renderSheetCanvas() {
         const PX_PER_MM = 11.8110236;
         const A4_W_PX = 2480;
         const A4_H_PX = 3508;
@@ -1581,6 +1643,12 @@
           ctx.restore();
         }
 
+        return canvas;
+    }
+
+    document.getElementById('btn-download-png').addEventListener('click', () => {
+      try {
+        const canvas = renderSheetCanvas();
         const link = document.createElement('a');
         link.download = `button-sheet-${state.activeSize}mm-A4-300dpi.png`;
         link.href = canvas.toDataURL('image/png');
