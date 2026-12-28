@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<!-- connect-src 'none': the browser itself stops this page from sending songs anywhere. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'">
+<title>Song converter</title>
+<meta name="apple-mobile-web-app-title" content="Songs">
+<style>
+:root{--bg:#ffd21f;--ink:#1b1917;--screen:#fffdf5;--go:#d9301a;--line:#e6dfc8;--soft:#655f52}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:17px/1.5 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1040px;margin:auto;padding:clamp(24px,5vw,64px) max(20px,4vw);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(28px,5vw,72px);align-items:start}
+h1{font-size:clamp(34px,5.4vw,52px);line-height:1.05;margin:0 0 12px;font-weight:800;letter-spacing:-.01em}
+p{margin:0 0 20px;max-width:34em}
+ol{margin:28px 0 0;padding-left:1.3em}
+li{margin-bottom:10px;padding-left:4px}
+.note{margin-top:24px;font-size:15px}
+button{font:inherit;font-weight:700;min-height:48px;border:0;border-radius:14px;padding:10px 20px;cursor:pointer;color:inherit}
+button:focus-visible,.pick:focus-within{outline:3px solid #0b57d0;outline-offset:3px}
+button:disabled{opacity:.45;cursor:default}
+.phone{background:var(--ink);border-radius:44px;padding:16px 16px 26px}
+.screen{background:var(--screen);border-radius:30px;padding:22px;min-height:440px;display:flex;flex-direction:column;gap:16px}
+.pick{position:relative;display:flex;align-items:center;justify-content:center;min-height:60px;border-radius:16px;background:var(--ink);color:#fff;font-weight:700;font-size:19px;cursor:pointer}
+.pick input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;font-size:16px}
+#list{list-style:none;margin:0;padding:0;flex:1}
+#list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;margin:0;padding:10px 0;border-bottom:1px solid var(--line)}
+#list b{overflow-wrap:anywhere;line-height:1.3}
+#list span{grid-column:1;font-size:15px;color:var(--soft)}
+#list li.bad span{color:#a8200d}
+#list button{grid-column:2;grid-row:1/3;min-height:44px;padding:6px 12px;background:none;font-size:15px;text-decoration:underline}
+#empty{margin:auto;text-align:center;color:var(--soft);max-width:17em}
+#save{background:var(--go);color:#fff;min-height:60px;font-size:19px;border-radius:16px}
+#status{margin:0;font-size:15px;min-height:1.5em;text-align:center}
+.phone.over .screen{outline:4px dashed var(--go);outline-offset:-10px}
+[hidden]{display:none!important}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}.screen{min-height:380px}}
+</style>
+</head>
+<body>
+<main>
+  <section>
+    <h1>Song converter</h1>
+    <p>Turn m4a songs into files that the XploraOne can play.</p>
+    <ol>
+      <li>Connect the phone to the iPad with the cable.</li>
+      <li>Tap <strong>Choose songs</strong> and pick your m4a files.</li>
+      <li>Tap <strong>Save songs</strong>, then <strong>Save to Files</strong>.</li>
+      <li>Choose <strong>INTENSO</strong>, open <strong>Audio</strong> and tap <strong>Save</strong>.</li>
+      <li>Wait until the songs show in the Audio folder. Then unplug the phone.</li>
+    </ol>
+    <p class="note">Your songs stay on this device. This page does not upload them.</p>
+  </section>
+
+  <section class="phone" id="drop" aria-label="Your songs">
+    <div class="screen">
+      <label class="pick" for="files"><span id="pickText">Choose songs</span>
+        <input id="files" type="file" multiple accept=".m4a,.m4p,.mp3,.aac,.wav,audio/mp4,audio/x-m4a,audio/mpeg,audio/aac,audio/wav">
+      </label>
+      <p id="empty">The songs you choose show here.</p>
+      <ul id="list"></ul>
+      <p id="status" role="status"></p>
+      <button id="save" type="button" disabled>Save songs</button>
+    </div>
+  </section>
+</main>
+
+<script>
+{
+  // Output copies the XploraOne's own voice recordings:
+  // WAV, IMA ADPCM, mono, 48000 Hz, 256-byte blocks of 505 samples.
+  const RATE = 48000, BLOCK = 256, PER_BLOCK = 505;
+
+  const STEPS = new Int32Array([7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,50,55,60,66,73,80,88,97,107,118,130,143,157,173,190,209,230,253,279,307,337,371,408,449,494,544,598,658,724,796,876,963,1060,1166,1282,1411,1552,1707,1878,2066,2272,2499,2749,3024,3327,3660,4026,4428,4871,5358,5894,6484,7132,7845,8630,9493,10442,11487,12635,13899,15289,16818,18500,20350,22385,24623,27086,29794,32767]);
+  const MOVE = [-1, -1, -1, -1, 2, 4, 6, 8];
+
+  function encodeWav(audio) {
+    const channels = Array.from({ length: audio.numberOfChannels }, (_, c) => audio.getChannelData(c));
+    const total = audio.length, count = channels.length;
+    const sample = i => {
+      if (i >= total) return 0;
+      let sum = 0;
+      for (let c = 0; c < count; c++) sum += channels[c][i];
+      return Math.max(-32768, Math.min(32767, Math.round(sum / count * 32768)));
+    };
+
+    const blocks = Math.ceil(total / PER_BLOCK), dataSize = blocks * BLOCK, HEAD = 60;
+    const out = new Uint8Array(HEAD + dataSize), view = new DataView(out.buffer);
+    const text = (at, s) => { for (let i = 0; i < 4; i++) out[at + i] = s.charCodeAt(i); };
+    text(0, 'RIFF'); view.setUint32(4, HEAD - 8 + dataSize, true); text(8, 'WAVE');
+    text(12, 'fmt '); view.setUint32(16, 20, true);
+    view.setUint16(20, 0x11, true); view.setUint16(22, 1, true);
+    view.setUint32(24, RATE, true); view.setUint32(28, Math.floor(RATE * BLOCK / PER_BLOCK), true);
+    view.setUint16(32, BLOCK, true); view.setUint16(34, 4, true);
+    view.setUint16(36, 2, true); view.setUint16(38, PER_BLOCK, true);
+    text(40, 'fact'); view.setUint32(44, 4, true); view.setUint32(48, total, true);
+    text(52, 'data'); view.setUint32(56, dataSize, true);
+
+    let index = 0, at = HEAD, i = 0;
+    for (let b = 0; b < blocks; b++) {
+      let guess = sample(i++);
+      view.setInt16(at, guess, true); out[at + 2] = index;
+      for (let n = 0; n < PER_BLOCK - 1; n++) {
+        const step = STEPS[index];
+        let diff = sample(i++) - guess, code = 0, delta = step >> 3;
+        if (diff < 0) { code = 8; diff = -diff; }
+        if (diff >= step) { code |= 4; diff -= step; delta += step; }
+        if (diff >= step >> 1) { code |= 2; diff -= step >> 1; delta += step >> 1; }
+        if (diff >= step >> 2) { code |= 1; delta += step >> 2; }
+        guess = Math.max(-32768, Math.min(32767, code & 8 ? guess - delta : guess + delta));
+        index = Math.max(0, Math.min(88, index + MOVE[code & 7]));
+        out[at + 4 + (n >> 1)] |= n & 1 ? code << 4 : code;
+      }
+      at += BLOCK;
+    }
+    return out;
+  }
+
+  // The memory card (FAT32) does not accept these characters in file names.
+  const cleanName = name => name.normalize('NFC').replace(/\.[^.]+$/, '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').trim().slice(0, 100) || 'Song';
+
+  const $ = id => document.getElementById(id);
+  const songs = [];
+  let working = false;
+
+  function freeName(base) {
+    const used = new Set(songs.map(s => s.out.toLowerCase()));
+    let name = base + '.wav';
+    for (let n = 2; used.has(name.toLowerCase()); n++) name = `${base} (${n}).wav`;
+    return name;
+  }
+
+  const minutes = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+  function draw() {
+    $('list').replaceChildren(...songs.map(song => {
+      const row = document.createElement('li'), name = document.createElement('b'), info = document.createElement('span'), remove = document.createElement('button');
+      name.textContent = song.out.replace(/\.wav$/, '');
+      info.textContent = song.info;
+      if (song.state === 'bad') row.className = 'bad';
+      remove.type = 'button'; remove.textContent = 'Remove'; remove.disabled = song.state === 'working';
+      remove.setAttribute('aria-label', 'Remove ' + name.textContent);
+      remove.onclick = () => { songs.splice(songs.indexOf(song), 1); $('status').textContent = ''; draw(); };
+      row.append(name, info, remove);
+      return row;
+    }));
+    const ready = songs.filter(s => s.state === 'ready').length;
+    $('empty').hidden = songs.length > 0;
+    $('pickText').textContent = songs.length ? 'Choose more songs' : 'Choose songs';
+    $('save').disabled = working || !ready;
+    $('save').textContent = working ? 'Converting…' : ready > 1 ? `Save ${ready} songs` : ready ? 'Save 1 song' : 'Save songs';
+  }
+
+  async function convert(song) {
+    if (/\.m4p$/i.test(song.source.name)) throw new Error('locked');
+    // Decoding in a 48000 Hz context also resamples the song to 48000 Hz.
+    const context = new OfflineAudioContext(1, 1, RATE);
+    const audio = await context.decodeAudioData(await song.source.arrayBuffer());
+    if (!audio.length) throw new Error('empty');
+    song.file = new File([encodeWav(audio)], song.out, { type: 'audio/wav' });
+    song.info = `Ready, ${minutes(audio.duration)}, ${(song.file.size / 1e6).toFixed(1)} MB`;
+  }
+
+  async function run() {
+    if (working) return;
+    working = true;
+    // One song at a time: a decoded song needs over 100 MB of memory.
+    for (let song; (song = songs.find(s => s.state === 'waiting'));) {
+      song.state = 'working'; song.info = 'Converting…'; draw();
+      await new Promise(done => setTimeout(done, 30));
+      try { await convert(song); song.state = 'ready'; }
+      catch (error) {
+        song.state = 'bad';
+        song.info = error.message === 'locked'
+          ? 'This song is copy-protected, so it cannot be converted.'
+          : 'This file cannot be opened. It may be copy-protected or damaged.';
+      }
+      song.source = null;
+    }
+    working = false; draw();
+  }
+
+  function add(files) {
+    for (const file of files) songs.push({ source: file, out: freeName(cleanName(file.name)), state: 'waiting', info: 'Waiting' });
+    $('status').textContent = ''; draw(); run();
+  }
+
+  $('files').onchange = event => { add([...event.target.files]); event.target.value = ''; };
+
+  $('save').onclick = async () => {
+    const files = songs.filter(s => s.state === 'ready').map(s => s.file);
+    if (navigator.canShare?.({ files })) {
+      try { await navigator.share({ files }); $('status').textContent = 'Check that the songs are in INTENSO > Audio.'; return; }
+      catch (error) { if (error.name === 'AbortError') { $('status').textContent = 'Not saved yet.'; return; } }
+    }
+    for (const file of files) {
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(file); link.download = file.name; link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+      await new Promise(done => setTimeout(done, 400));
+    }
+    $('status').textContent = 'The songs are in your Downloads folder. Move them to INTENSO > Audio.';
+  };
+
+  const drop = $('drop');
+  drop.ondragover = event => { event.preventDefault(); drop.classList.add('over'); };
+  drop.ondragleave = () => drop.classList.remove('over');
+  drop.ondrop = event => { event.preventDefault(); drop.classList.remove('over'); add([...event.dataTransfer.files]); };
+  draw();
+}
+</script>
+</body>
+</html>
