@@ -73,18 +73,40 @@ button:disabled{opacity:.45;cursor:default}
   // WAV, IMA ADPCM, mono, 48000 Hz, 256-byte blocks of 505 samples.
   const RATE = 48000, BLOCK = 256, PER_BLOCK = 505;
 
+  // Every song gets the same average volume. The highest peak stays under PEAK.
+  const VOLUME_DB = -16, PEAK_DB = -1;
+
   const STEPS = new Int32Array([7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,50,55,60,66,73,80,88,97,107,118,130,143,157,173,190,209,230,253,279,307,337,371,408,449,494,544,598,658,724,796,876,963,1060,1166,1282,1411,1552,1707,1878,2066,2272,2499,2749,3024,3327,3660,4026,4428,4871,5358,5894,6484,7132,7845,8630,9493,10442,11487,12635,13899,15289,16818,18500,20350,22385,24623,27086,29794,32767]);
   const MOVE = [-1, -1, -1, -1, 2, 4, 6, 8];
+
+  // The gain that brings a song to VOLUME_DB. Silence and quiet parts do not count
+  // towards the average, so a long quiet intro does not make the rest too loud.
+  function findGain(mono, total) {
+    const SIZE = RATE * 0.4, powers = [];
+    let peak = 0;
+    for (let start = 0; start < total; start += SIZE) {
+      const end = Math.min(total, start + SIZE);
+      let sum = 0;
+      for (let i = start; i < end; i++) { const v = mono(i); sum += v * v; peak = Math.max(peak, Math.abs(v)); }
+      powers.push(sum / (end - start));
+    }
+    const mean = list => list.reduce((a, b) => a + b, 0) / list.length;
+    const heard = powers.filter(p => p > 1e-7);
+    if (!heard.length) return 1;
+    const average = mean(heard.filter(p => p > mean(heard) / 10));
+    return Math.min(10 ** (VOLUME_DB / 20) / Math.sqrt(average), 10 ** (PEAK_DB / 20) / peak);
+  }
 
   function encodeWav(audio) {
     const channels = Array.from({ length: audio.numberOfChannels }, (_, c) => audio.getChannelData(c));
     const total = audio.length, count = channels.length;
-    const sample = i => {
-      if (i >= total) return 0;
+    const mono = i => {
       let sum = 0;
       for (let c = 0; c < count; c++) sum += channels[c][i];
-      return Math.max(-32768, Math.min(32767, Math.round(sum / count * 32768)));
+      return sum / count;
     };
+    const scale = findGain(mono, total) * 32768;
+    const sample = i => i < total ? Math.max(-32768, Math.min(32767, Math.round(mono(i) * scale))) : 0;
 
     const blocks = Math.ceil(total / PER_BLOCK), dataSize = blocks * BLOCK, HEAD = 60;
     const out = new Uint8Array(HEAD + dataSize), view = new DataView(out.buffer);
